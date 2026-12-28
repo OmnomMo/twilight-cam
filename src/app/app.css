@@ -1,0 +1,22 @@
+.container {
+	max-width: 600px;
+	margin: 40px auto;
+	padding: 24px;
+	font-family: Arial, sans-serif;
+}
+
+.status {
+	margin: 24px 0;
+	padding: 16px;
+	background: #eeeeee;
+	border-radius: 8px;
+}
+
+button {
+	padding: 12px 20px;
+	background: #263b53;
+	color: white;
+	border: none;
+	border-radius: 6px;
+	cursor: pointer;
+}
