@@ -3,6 +3,6 @@
 
 	<p>Twilight Imperium 4th Edition</p>
 
-	<app-camera></app-camera>
+	<app-camera (videoReady)="onVideoReady($event)" (cameraStopped)="onCameraStopped()"></app-camera>
 
 </main>

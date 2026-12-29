@@ -9,20 +9,20 @@ export interface Component {
 }
 
 export interface Descriptor {
-  id: string;
-  componentId: string;
+	id: string;
+	componentId: string;
 
-  width: number;
-  height: number;
+	width: number;
+	height: number;
 
-  data: Uint8Array;
+	data: Uint8Array;
 
-  keypoints: {
-    x: number;
-    y: number;
-    size: number;
-    angle: number;
-  }[];
+	keypoints: {
+		x: number;
+		y: number;
+		size: number;
+		angle: number;
+	}[];
 }
 
 export class GameDatabase extends Dexie {
@@ -34,7 +34,7 @@ export class GameDatabase extends Dexie {
 
 		this.version(1).stores({
 			components: 'id, type, name',
-				descriptors: 'id, componentId',
+			descriptors: 'id, componentId',
 		});
 	}
 }

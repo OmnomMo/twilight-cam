@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatasetService } from './core/database/dataset-service';
 import { Camera } from './core/camera/camera';
+import { RecognitionService } from './core/recognition-service';
 
 @Component({
 	selector: 'app-root',
@@ -11,8 +12,22 @@ import { Camera } from './core/camera/camera';
 export class App implements OnInit {
 	title = 'TI4 Setup Assistant';
 
-	private datasetService : DatasetService = inject(DatasetService)
-	
+	private datasetService: DatasetService = inject(DatasetService)
+
+	constructor(
+		private recognition: RecognitionService
+	) { }
+
+	onVideoReady(video: HTMLVideoElement): void {
+		this.recognition.start(video);
+	}
+
+	onCameraStopped(): void {
+		this.recognition.stop();
+	}
+
+
+
 	async ngOnInit(): Promise<void> {
 
 		try {

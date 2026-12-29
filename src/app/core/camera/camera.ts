@@ -1,5 +1,5 @@
-import {  } from '@angular/common';
-import { Component, ElementRef, OnDestroy, signal, ViewChild } from '@angular/core';
+import { } from '@angular/common';
+import { Component, ElementRef, EventEmitter, OnDestroy, Output, signal, ViewChild } from '@angular/core';
 
 @Component({
 	imports: [],
@@ -17,6 +17,16 @@ export class Camera implements OnDestroy {
 	cameraActive = signal(false);
 	cameraError = signal('');
 
+	@Output()
+	videoReady = new EventEmitter<HTMLVideoElement>();
+
+	@Output()
+	cameraStopped = new EventEmitter<void>();
+
+	get video(): HTMLVideoElement | null {
+		return this.videoElement?.nativeElement ?? null;
+	}
+
 	async startCamera(): Promise<void> {
 
 		this.cameraError.set('');
@@ -25,7 +35,7 @@ export class Camera implements OnDestroy {
 		if (!navigator.mediaDevices?.getUserMedia) {
 			this.cameraError.set(
 				'Camera access is not supported or HTTPS is required.'
-			)	;
+			);
 			return;
 		}
 
@@ -51,7 +61,12 @@ export class Camera implements OnDestroy {
 
 			await video.play();
 
+			video.width = video.videoWidth;
+			video.height = video.videoHeight;
+
 			this.cameraActive.set(true);
+
+			this.videoReady.emit(video);
 
 			console.log('Camera started successfully');
 
@@ -102,8 +117,8 @@ export class Camera implements OnDestroy {
 		}
 
 		this.cameraActive.set(false);
-
 		console.log('Camera stopped');
+		this.cameraStopped.emit();
 	}
 
 	ngOnDestroy(): void {
