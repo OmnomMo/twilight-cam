@@ -1,0 +1,30 @@
+<div class="camera-container">
+
+	<video #videoElement autoplay playsinline muted [hidden]="!cameraActive">
+	</video>
+
+	@if (!cameraActive)
+	{
+		<div class="camera-inactive-message">
+			Camera is not active
+		</div>
+	}
+
+	<div class="camera-controls">
+		<button (click)="startCamera()" [disabled]="cameraActive">
+			Start Camera
+		</button>
+
+		<button (click)="stopCamera()" [disabled]="!cameraActive">
+			Stop Camera
+		</button>
+	</div>
+
+	@if (cameraError)
+	{
+		<p class="camera-error-message">
+			{{ cameraError }}
+		</p>
+	}
+
+</div>
