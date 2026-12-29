@@ -1,5 +1,5 @@
 import {  } from '@angular/common';
-import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, signal, ViewChild } from '@angular/core';
 
 @Component({
 	imports: [],
@@ -14,17 +14,18 @@ export class Camera implements OnDestroy {
 
 	private cameraStream: MediaStream | null = null;
 
-	cameraActive = false;
-	cameraError = '';
+	cameraActive = signal(false);
+	cameraError = signal('');
 
 	async startCamera(): Promise<void> {
 
-		this.cameraError = '';
+		this.cameraError.set('');
 
 		// Check browser support
 		if (!navigator.mediaDevices?.getUserMedia) {
-			this.cameraError =
-				'Camera access is not supported or HTTPS is required.';
+			this.cameraError.set(
+				'Camera access is not supported or HTTPS is required.'
+			)	;
 			return;
 		}
 
@@ -50,7 +51,7 @@ export class Camera implements OnDestroy {
 
 			await video.play();
 
-			this.cameraActive = true;
+			this.cameraActive.set(true);
 
 			console.log('Camera started successfully');
 
@@ -62,23 +63,23 @@ export class Camera implements OnDestroy {
 
 				switch (error.name) {
 					case 'NotAllowedError':
-						this.cameraError = 'Camera permission denied.';
+						this.cameraError.set('Camera permission denied.');
 						break;
 
 					case 'NotFoundError':
-						this.cameraError = 'No camera found.';
+						this.cameraError.set('No camera found.');
 						break;
 
 					case 'NotReadableError':
-						this.cameraError = 'Camera is already in use.';
+						this.cameraError.set('Camera is already in use.');
 						break;
 
 					default:
-						this.cameraError = `Camera error: ${error.message}`;
+						this.cameraError.set(`Camera error: ${error.message}`);
 				}
 
 			} else {
-				this.cameraError = 'An unexpected camera error occurred.';
+				this.cameraError.set('An unexpected camera error occurred.');
 			}
 
 			this.stopCamera();
@@ -100,7 +101,7 @@ export class Camera implements OnDestroy {
 			this.videoElement.nativeElement.srcObject = null;
 		}
 
-		this.cameraActive = false;
+		this.cameraActive.set(false);
 
 		console.log('Camera stopped');
 	}
