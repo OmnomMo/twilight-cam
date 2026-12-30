@@ -48,8 +48,8 @@ export class RecognitionService {
 
 		let testImage = await this.loadImage('assets/26.webp');
 
-		// const result = this.extractORB(video);
-		const result = this.extractORBFromMat(testImage);
+		const result = this.extractORB(video);
+		// const result = this.extractORBFromMat(testImage);
 
 		if (result) {
 			console.log(
