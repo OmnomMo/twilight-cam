@@ -2,6 +2,10 @@
 
 	@if(tileMatch()) {
 	<p>{{ tileMatch()?.tileId }}</p>
+	<p>{{ tileMatch()?.tileMetadata?.type }} {{tileMatch()?.tileMetadata?.faction}}</p>
+	@for(planet of tileMatch()?.tileMetadata?.planets; track planet){
+		<p>{{ planet?.name }}</p>
+	}
 	@if(tileInMapString()) {
 	<p>Tile is in map string</p>
 	}
