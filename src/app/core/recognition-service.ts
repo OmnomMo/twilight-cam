@@ -12,7 +12,7 @@ export class RecognitionService {
 	) { }
 
 	private isRunning = false;
-	private intervalMs = 500; // Process every second
+	private intervalMs = 200; // Process every 200ms
 
 	private tileMatchingService = inject(TileMatchingService);
 

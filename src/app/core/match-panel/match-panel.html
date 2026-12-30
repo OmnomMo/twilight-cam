@@ -1,0 +1,11 @@
+<div class="match-panel {{ tileInMapString() ? 'in-map-string' : 'not-in-map-string' }}" >
+
+	@if(tileMatch()) {
+	<p>{{ tileMatch()?.tileId }}</p>
+	@if(tileInMapString()) {
+	<p>Tile is in map string</p>
+	}
+	} @else {
+	<p>No match found</p>
+}
+</div>

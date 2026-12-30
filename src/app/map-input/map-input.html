@@ -1,0 +1,14 @@
+<form [formGroup]="mapForm" (ngSubmit)="onSubmit()">
+
+	<label for="mapString">
+		Map String
+	</label>
+
+	<input id="mapString" type="text" formControlName="mapString"
+		placeholder="Enter tile IDs separated by spaces or commas" />
+
+	<button type="submit" [disabled]="mapForm.invalid">
+		Import Map
+	</button>
+
+</form>

@@ -3,10 +3,13 @@ import { DatasetService } from './core/database/dataset-service';
 import { Camera } from './core/camera/camera';
 import { RecognitionService } from './core/recognition-service';
 import { TileMatchingService } from './core/tile-matching-service';
+import { MatchPanel } from './core/match-panel/match-panel';
+import { MapInput } from './map-input/map-input';
+import { MapImporterService } from './map-importer-service';
 
 @Component({
 	selector: 'app-root',
-	imports: [Camera],
+	imports: [Camera, MatchPanel, MapInput],
 	templateUrl: './app.html',
 	styleUrl: './app.css'
 })
@@ -16,6 +19,7 @@ export class App implements OnInit {
 	private datasetService: DatasetService = inject(DatasetService)
 	private tileMatchingService = inject(TileMatchingService);
 	private recognitionService = inject(RecognitionService);
+	private mapImporterService = inject(MapImporterService);
 
 
 	onVideoReady(video: HTMLVideoElement): void {

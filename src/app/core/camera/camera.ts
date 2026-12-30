@@ -1,5 +1,5 @@
 import { } from '@angular/common';
-import { Component, ElementRef, EventEmitter, OnDestroy, Output, signal, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, OnDestroy, OnInit, Output, signal, ViewChild } from '@angular/core';
 
 @Component({
 	imports: [],
@@ -7,7 +7,10 @@ import { Component, ElementRef, EventEmitter, OnDestroy, Output, signal, ViewChi
 	styleUrl: './camera.css',
 	templateUrl: './camera.html',
 })
-export class Camera implements OnDestroy {
+export class Camera implements OnDestroy, OnInit {
+	ngOnInit(): void {
+		this.startCamera();
+	}
 
 	@ViewChild('videoElement')
 	videoElement!: ElementRef<HTMLVideoElement>;

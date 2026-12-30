@@ -2,7 +2,10 @@
 	<h1>{{ title }}</h1>
 
 	<p>Twilight Imperium 4th Edition</p>
-
-	<app-camera (videoReady)="onVideoReady($event)" (cameraStopped)="onCameraStopped()"></app-camera>
-
+	@if (!mapImporterService.mapString) {
+		<app-map-input></app-map-input>
+	} @else {
+		<app-camera (videoReady)="onVideoReady($event)" (cameraStopped)="onCameraStopped()"></app-camera>
+		<app-match-panel></app-match-panel>
+	}
 </main>
