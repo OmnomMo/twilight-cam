@@ -37,7 +37,12 @@ jobs:
 
       - name: Prepare SPA fallback
         run: cp dist/twilight-cam/browser/index.html dist/twilight-cam/browser/404.html
-
+      - name: Inspect build output
+        run: |
+          echo "Build output:"
+          ls -la dist/twilight-cam/browser
+          echo "Checking index.html:"
+          test -f dist/twilight-cam/browser/index.html
       - name: Upload build artifact
         uses: actions/upload-pages-artifact@v4
         with:
