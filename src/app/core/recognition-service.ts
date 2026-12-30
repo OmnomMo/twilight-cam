@@ -29,7 +29,7 @@ export class RecognitionService {
 			const startTime = performance.now();
 
 			try {
-				
+
 				await this.runRecognition(video);
 			}
 			catch (error) {
@@ -48,8 +48,8 @@ export class RecognitionService {
 
 		let testImage = await this.loadImage('assets/26.webp');
 
-		const result = this.extractORB(video);
-		// const result = this.extractORBFromMat(testImage);
+		// const result = this.extractORB(video);
+		const result = this.extractORBFromMat(testImage);
 
 		if (result) {
 			console.log(
@@ -68,7 +68,7 @@ export class RecognitionService {
 		this.isRunning = false;
 	}
 
-	
+
 	async loadImage(path: string): Promise<any> {
 		return new Promise((resolve, reject) => {
 			const image = new Image();
@@ -86,7 +86,7 @@ export class RecognitionService {
 		});
 	}
 
-	extractORBFromMat(src : any) {
+	extractORBFromMat(src: any) {
 
 		// Convert to grayscale
 		const gray = new cv.Mat();
