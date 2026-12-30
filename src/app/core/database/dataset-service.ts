@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { db } from '../database/game-database';
+import { Component, db, Descriptor } from '../database/game-database';
 
 @Injectable({
 	providedIn: 'root'
@@ -40,11 +40,15 @@ export class DatasetService {
 		console.log('Dataset imported successfully');
 	}
 
-	async getTile(id: string) {
+	async getTile(id: string) : Promise<Component | undefined> {
 		return await db.components.get(id);
 	}
 
-	async getDescriptors(id: string) {
-		return await db.descriptors.where('componentId').equals(id).toArray();
+	async getDescriptor(id: string) : Promise<Descriptor | undefined> {
+		return await db.descriptors.where('componentId').equals(id).first();
+	}
+
+	getAllTiles() : Promise<Component[]> {
+		return db.components.toArray();
 	}
 }

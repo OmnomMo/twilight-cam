@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { DatasetService } from './core/database/dataset-service';
 import { Camera } from './core/camera/camera';
 import { RecognitionService } from './core/recognition-service';
+import { TileMatchingService } from './core/tile-matching-service';
 
 @Component({
 	selector: 'app-root',
@@ -13,23 +14,32 @@ export class App implements OnInit {
 	title = 'TI4 Setup Assistant';
 
 	private datasetService: DatasetService = inject(DatasetService)
+	private tileMatchingService = inject(TileMatchingService);
+	private recognitionService = inject(RecognitionService);
 
-	constructor(
-		private recognition: RecognitionService
-	) { }
 
 	onVideoReady(video: HTMLVideoElement): void {
-		this.recognition.start(video);
+		this.recognitionService.start(video);
 	}
 
 	onCameraStopped(): void {
-		this.recognition.stop();
+		this.recognitionService.stop();
 	}
 
+	testTileMatching(): void {
+		this.tileMatchingService.topMatch$.subscribe(match => {
 
+			if (match) {
+				console.log('New top match found with score:', match.score);
+				console.log(match.tileMetadata);
+			}
+
+		});
+	}
 
 	async ngOnInit(): Promise<void> {
 
+		this.testTileMatching();
 		try {
 
 			console.log('Starting dataset test...');
@@ -40,12 +50,12 @@ export class App implements OnInit {
 			// 2. Retrieve individual tiles
 			const tile1 = await this.datasetService.getTile('tile_1');
 			const tile2 = await this.datasetService.getTile('tile_2');
-			const descriptors1 = await this.datasetService.getDescriptors('tile_1');
+			const descriptors1 = await this.datasetService.getDescriptor('tile_1');
 
 			// 3. Verify results
 			console.log('Tile 1:', tile1);
 			console.log('Tile 2:', tile2);
-			console.log('Descriptors for Tile 1:', descriptors1);
+			console.log('Descriptor for Tile 1:', descriptors1);
 
 			if (!tile1 || !tile2) {
 				throw new Error('Could not retrieve tiles!');
