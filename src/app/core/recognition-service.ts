@@ -1,6 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { OpenCVService } from './opencv-service';
 import { TileMatchingService } from './tile-matching-service';
+import { PerformanceService } from '../debug/performance-service';
+import { PreprocessingResult, PreprocessingService } from './preprocessing-service';
 
 @Injectable({
 	providedIn: 'root'
@@ -15,6 +17,8 @@ export class RecognitionService {
 	private intervalMs = 200; // Process every 200ms
 
 	private tileMatchingService = inject(TileMatchingService);
+	private preprocessingService = inject(PreprocessingService);
+	private performanceService = inject(PerformanceService);
 
 	async start(video: HTMLVideoElement): Promise<void> {
 
@@ -27,10 +31,12 @@ export class RecognitionService {
 		while (this.isRunning) {
 
 			const startTime = performance.now();
+			this.performanceService.start('Recognition');
 
 			try {
 
 				await this.runRecognition(video);
+
 			}
 			catch (error) {
 				console.error('Recognition error:', error);
@@ -46,10 +52,11 @@ export class RecognitionService {
 
 	async runRecognition(video: HTMLVideoElement): Promise<void> {
 
-		let testImage = await this.loadImage('assets/26.webp');
+		let testImage = await this.loadImage('assets/IMG_20261231_095329.jpg');
 
 		const result = this.extractORB(video);
 		// const result = this.extractORBFromMat(testImage);
+		this.performanceService.addCapturedTime('Recognition', 'ORB Extraction');
 
 		if (result) {
 			console.log(
@@ -62,6 +69,9 @@ export class RecognitionService {
 			result.keypoints.delete();
 			result.descriptors.delete();
 		}
+		this.performanceService.addCapturedTime('Recognition', 'Tile Matching');
+		this.performanceService.stop('Recognition');
+		// console.log(this.performanceService.getString('Recognition'));
 	}
 
 	stop(): void {
@@ -88,26 +98,29 @@ export class RecognitionService {
 
 	extractORBFromMat(src: any) {
 
-		// Convert to grayscale
-		const gray = new cv.Mat();
+		let preprocessedResult : PreprocessingResult;
 
-		cv.cvtColor(
-			src,
-			gray,
-			cv.COLOR_RGBA2GRAY
-		);
+		try {
+			preprocessedResult = this.preprocessingService.preprocess(src);
+		} catch (error) {
+			console.error('Preprocessing error:', error);
+			return null;
+		}
+
+		let img = preprocessedResult.image;
+
 
 		// Create ORB detector
 		const orb = new cv.ORB(
 			500,   // nfeatures
 			1.2,   // scaleFactor
 			8,     // nlevels
-			15,    // edgeThreshold
+			31,    // edgeThreshold
 			0,     // firstLevel
 			2,     // WTA_K
 			cv.ORB_HARRIS_SCORE,
 			31,    // patchSize
-			10     // fastThreshold
+			7     // fastThreshold
 		);
 
 
@@ -117,7 +130,7 @@ export class RecognitionService {
 
 		// Extract features
 		orb.detectAndCompute(
-			gray,
+			img,
 			new cv.Mat(),
 			keypoints,
 			descriptors
@@ -125,7 +138,7 @@ export class RecognitionService {
 
 		// Release temporary matrices
 		src.delete();
-		gray.delete();
+		img.delete();
 		orb.delete();
 
 		return {

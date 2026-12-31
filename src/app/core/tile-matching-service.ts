@@ -3,6 +3,7 @@ import { BehaviorSubject } from 'rxjs';
 import { DatasetService } from './database/dataset-service';
 import { OpenCVService } from './opencv-service';
 import { Descriptor } from './database/game-database';
+import { PerformanceService } from '../debug/performance-service';
 
 
 export interface TileMatch {
@@ -21,6 +22,7 @@ export class TileMatchingService {
 	private _matches: TileMatch[] = [];
 
 	private datasetService = inject(DatasetService);
+	private performanceService = inject(PerformanceService);
 
 	get matches(): TileMatch[] {
 		return this._matches;
@@ -63,6 +65,7 @@ export class TileMatchingService {
 		console.log('Matching descriptors...');
 		// Retrieve all tile descriptors
 		const tiles = await this.datasetService.getAllTiles();
+		this.performanceService.addCapturedTime('Recognition', 'Retrieve Tiles');
 
 		const results: TileMatch[] = [];
 
@@ -106,7 +109,7 @@ export class TileMatchingService {
 	): number {
 		let referenceMat = this.descriptorToMat(reference);
 
-		
+		this.performanceService.addCapturedTime('Recognition', 'Start Compare Descriptors');
 
 		// No descriptors available
 		if (
@@ -125,6 +128,9 @@ export class TileMatchingService {
 		);
 
 		const matches = new cv.DMatchVectorVector();
+
+		
+		this.performanceService.addCapturedTime('Recognition', 'Setup Matcher');
 
 		try {
 			// Find two nearest matches for each camera descriptor
@@ -157,6 +163,9 @@ export class TileMatchingService {
 
 				pair.delete();
 			}
+
+			
+		this.performanceService.addCapturedTime('Recognition', 'Matches Found');
 
 			return goodMatches / referenceMat.rows;
 

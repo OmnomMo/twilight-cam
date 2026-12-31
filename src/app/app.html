@@ -6,6 +6,7 @@
 		<app-map-input></app-map-input>
 	} @else {
 		<app-camera (videoReady)="onVideoReady($event)" (cameraStopped)="onCameraStopped()"></app-camera>
+		<app-debug-image-display></app-debug-image-display>
 		<app-match-panel></app-match-panel>
 	}
 </main>

@@ -6,10 +6,11 @@ import { TileMatchingService } from './core/tile-matching-service';
 import { MatchPanel } from './core/match-panel/match-panel';
 import { MapInput } from './map-input/map-input';
 import { MapImporterService } from './map-importer-service';
+import { DebugImageDisplay } from './debug/debug-image-display/debug-image-display';
 
 @Component({
 	selector: 'app-root',
-	imports: [Camera, MatchPanel, MapInput],
+	imports: [Camera, MatchPanel, MapInput, DebugImageDisplay],
 	templateUrl: './app.html',
 	styleUrl: './app.css'
 })
