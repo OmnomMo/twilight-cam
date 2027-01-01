@@ -1,7 +1,6 @@
-import { inject, Injectable, Service } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { DatasetService } from './database/dataset-service';
-import { OpenCVService } from './opencv-service';
 import { Descriptor } from './database/game-database';
 import { PerformanceService } from '../debug/performance-service';
 
@@ -55,9 +54,13 @@ export class TileMatchingService {
 		);
 
 		// Copy descriptor data into OpenCV memory
-		mat.data.set(descriptor.data);
-
-		return mat;
+		try {
+			mat.data.set(descriptor.data);
+			return mat;
+		} catch (error) {
+			mat.delete();
+			throw error;
+		}
 	}
 
 	async match(cameraDescriptors: any): Promise<void> {
@@ -103,76 +106,39 @@ export class TileMatchingService {
 	}
 
 
-	private compareDescriptors(
-		camera: any,
-		reference: any
-	): number {
-		let referenceMat = this.descriptorToMat(reference);
-
-		this.performanceService.addCapturedTime('Recognition', 'Start Compare Descriptors');
-
-		// No descriptors available
-		if (
-			camera.empty() ||
-			referenceMat.empty() ||
-			camera.rows === 0 ||
-			referenceMat.rows === 0
-		) {
-			return 0;
-		}
-
-		// Create matcher using Hamming distance
-		const matcher = new cv.BFMatcher(
-			cv.NORM_HAMMING,
-			false
-		);
-
-		const matches = new cv.DMatchVectorVector();
-
-		
-		this.performanceService.addCapturedTime('Recognition', 'Setup Matcher');
-
+	private compareDescriptors(camera: any, reference: any): number {
+		const referenceMat = this.descriptorToMat(reference);
+		let matcher: any;
+		let matches: any;
 		try {
-			// Find two nearest matches for each camera descriptor
-			matcher.knnMatch(
-				camera,
-				referenceMat,
-				matches,
-				2
-			);
-
-			let goodMatches = 0;
-
-			const ratioThreshold = 0.75;
-
-			for (let i = 0; i < matches.size(); i++) {
-
-				const pair = matches.get(i);
-
-				if (pair.size() < 2) {
-					continue;
-				}
-
-				const best = pair.get(0);
-				const secondBest = pair.get(1);
-
-				// Lowe's ratio test
-				if (best.distance < ratioThreshold * secondBest.distance) {
-					goodMatches++;
-				}
-
-				pair.delete();
+			this.performanceService.addCapturedTime('Recognition', 'Start Compare Descriptors');
+			if (camera.empty() || referenceMat.empty() || camera.rows === 0 || referenceMat.rows === 0) {
+				return 0;
 			}
 
-			
-		this.performanceService.addCapturedTime('Recognition', 'Matches Found');
+			matcher = new cv.BFMatcher(cv.NORM_HAMMING, false);
+			matches = new cv.DMatchVectorVector();
+			this.performanceService.addCapturedTime('Recognition', 'Setup Matcher');
+			matcher.knnMatch(camera, referenceMat, matches, 2);
 
+			let goodMatches = 0;
+			for (let i = 0; i < matches.size(); i++) {
+				const pair = matches.get(i);
+				try {
+					if (pair.size() < 2) continue;
+					const best = pair.get(0);
+					const secondBest = pair.get(1);
+					if (best.distance < 0.75 * secondBest.distance) goodMatches++;
+				} finally {
+					pair.delete();
+				}
+			}
+			this.performanceService.addCapturedTime('Recognition', 'Matches Found');
 			return goodMatches / referenceMat.rows;
-
 		} finally {
-			matches.delete();
-			matcher.delete();
+			matches?.delete();
+			matcher?.delete();
+			referenceMat.delete();
 		}
-		return 0;
 	}
 }

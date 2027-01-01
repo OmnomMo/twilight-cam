@@ -31,4 +31,8 @@ export class OpenCVService {
 	async ready(): Promise<void> {
 		await this.readyPromise;
 	}
+
+	isReady(): boolean {
+		return typeof cv !== 'undefined' && !!cv.Mat;
+	}
 }

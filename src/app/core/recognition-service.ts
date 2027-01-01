@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { OpenCVService } from './opencv-service';
 import { TileMatchingService } from './tile-matching-service';
 import { PerformanceService } from '../debug/performance-service';
-import { PreprocessingResult, PreprocessingService } from './preprocessing-service';
+import { PreprocessingService } from './preprocessing-service';
 
 @Injectable({
 	providedIn: 'root'
@@ -51,27 +51,22 @@ export class RecognitionService {
 	}
 
 	async runRecognition(video: HTMLVideoElement): Promise<void> {
-
-		let testImage = await this.loadImage('assets/IMG_20261231_095329.jpg');
-
-		const result = this.extractORB(video);
-		// const result = this.extractORBFromMat(testImage);
-		this.performanceService.addCapturedTime('Recognition', 'ORB Extraction');
-
-		if (result) {
-			console.log(
-				'Keypoints:',
-				result.keypoints.size()
-			);
-
-			await this.tileMatchingService.match(result.descriptors);
-
-			result.keypoints.delete();
-			result.descriptors.delete();
+		try {
+			const result = this.extractORB(video);
+			try {
+				this.performanceService.addCapturedTime('Recognition', 'ORB Extraction');
+				if (result) {
+					console.log('Keypoints:', result.keypoints.size());
+					await this.tileMatchingService.match(result.descriptors);
+				}
+				this.performanceService.addCapturedTime('Recognition', 'Tile Matching');
+			} finally {
+				result?.keypoints.delete();
+				result?.descriptors.delete();
+			}
+		} finally {
+			this.performanceService.stop('Recognition');
 		}
-		this.performanceService.addCapturedTime('Recognition', 'Tile Matching');
-		this.performanceService.stop('Recognition');
-		// console.log(this.performanceService.getString('Recognition'));
 	}
 
 	stop(): void {
@@ -96,91 +91,63 @@ export class RecognitionService {
 		});
 	}
 
+	// The caller retains src and owns the returned keypoints and descriptors.
 	extractORBFromMat(src: any) {
-
-		let preprocessedResult : PreprocessingResult;
-
+		let img: any;
+		let orb: any;
+		let mask: any;
+		let keypoints: any;
+		let descriptors: any;
+		let transferred = false;
 		try {
-			preprocessedResult = this.preprocessingService.preprocess(src);
+			const preprocessed = this.preprocessingService.preprocess(src);
+			img = preprocessed.image;
+			if (!preprocessed.success || !img) {
+				return null;
+			}
+
+			orb = new cv.ORB(500, 1.2, 8, 31, 0, 2, cv.ORB_HARRIS_SCORE, 31, 7);
+			mask = new cv.Mat();
+			keypoints = new cv.KeyPointVector();
+			descriptors = new cv.Mat();
+			orb.detectAndCompute(img, mask, keypoints, descriptors);
+			transferred = true;
+			return { keypoints, descriptors };
 		} catch (error) {
-			console.error('Preprocessing error:', error);
+			console.error('ORB extraction error:', error);
 			return null;
+		} finally {
+			img?.delete();
+			mask?.delete();
+			orb?.delete();
+			if (!transferred) {
+				keypoints?.delete();
+				descriptors?.delete();
+			}
 		}
-
-		let img = preprocessedResult.image;
-
-
-		// Create ORB detector
-		const orb = new cv.ORB(
-			500,   // nfeatures
-			1.2,   // scaleFactor
-			8,     // nlevels
-			31,    // edgeThreshold
-			0,     // firstLevel
-			2,     // WTA_K
-			cv.ORB_HARRIS_SCORE,
-			31,    // patchSize
-			7     // fastThreshold
-		);
-
-
-
-		const keypoints = new cv.KeyPointVector();
-		const descriptors = new cv.Mat();
-
-		// Extract features
-		orb.detectAndCompute(
-			img,
-			new cv.Mat(),
-			keypoints,
-			descriptors
-		);
-
-		// Release temporary matrices
-		src.delete();
-		img.delete();
-		orb.delete();
-
-		return {
-			keypoints,
-			descriptors
-		};
 	}
 
 	extractORB(video: HTMLVideoElement) {
-
-		if (!this.openCV.ready()) {
+		if (!this.openCV.isReady() ||
+			video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+			video.videoWidth === 0 || video.videoHeight === 0) {
 			return null;
 		}
 
 		const canvas = document.createElement('canvas');
-
 		canvas.width = video.videoWidth;
 		canvas.height = video.videoHeight;
-
-		const ctx = canvas.getContext('2d')!;
-
-		ctx.drawImage(video, 0, 0);
-
-		const imageData = ctx.getImageData(
-			0, 0,
-			canvas.width,
-			canvas.height
-		);
-
-		const src = cv.matFromImageData(imageData);
-
-		// Make sure the video is ready
-		if (
-			video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
-			video.videoWidth === 0
-		) {
+		const ctx = canvas.getContext('2d');
+		if (!ctx) {
 			return null;
 		}
-
-		const capture = new cv.VideoCapture(video);
-		capture.read(src);
-
-		return this.extractORBFromMat(src);
+		ctx.drawImage(video, 0, 0);
+		const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+		const src = cv.matFromImageData(imageData);
+		try {
+			return this.extractORBFromMat(src);
+		} finally {
+			src.delete();
+		}
 	}
 }

@@ -1,4 +1,4 @@
-import { Service } from '@angular/core';
+import { OnDestroy, Service } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 
 export interface PreprocessingResult {
@@ -14,288 +14,161 @@ interface Point {
 }
 
 @Service()
-export class PreprocessingService {
+export class PreprocessingService implements OnDestroy {
 
 	private debugFrameSubject =
 		new BehaviorSubject<any | null>(null);
 
 	debugFrame$ = this.debugFrameSubject.asObservable();
 
-	preprocess(
-		frame: any // OpenCV Mat
-	): PreprocessingResult {
-
-		let img = frame; //cv.Mat
-
-		const resized = this.resizeImage(img, 920);
-
-		const gray = new cv.Mat();
-		let result;
-
-		cv.cvtColor(
-			resized,
-			gray,
-			cv.COLOR_RGBA2GRAY
-		);
-
-
-		const blurred = new cv.Mat();
-
-		// const detectedCorners = new cv.MatVector();
-		try {
-
-			const kernelSize = new cv.Size(5, 5);
-
-			cv.GaussianBlur(
-				gray,
-				blurred,
-				kernelSize,
-				1.5
-			);
-
-			let polygonResult = this.findPolygon(blurred);
-
-			if (polygonResult.success) {
-				const transformed = this.transformTile(
-					gray,
-					polygonResult.corners
-				);
-				result = transformed.clone();
-				this.debugFrameSubject.next(result);
-				transformed.delete();
-			} else {
-				result = gray.clone();
-				this.debugFrameSubject.next(result);
-			}
-
-		} catch (error) {
-			console.error('Error during polygon detection:', error);
-			return {
-				success: false,
-				image: result,
-				corners: []
-			};
-		} finally {
-			blurred.delete();
-			gray.delete();
-			resized.delete();
-		}
-
-
-		return {
-			success: true,
-			image: result,
-			corners: [],
-		};
+	// The stream owns its current Mat. Subscribers may use it synchronously,
+	// and must clone it if they need to retain it after the next emission.
+	private publishDebugFrame(frame: any): void {
+		const snapshot = frame.clone();
+		const previous = this.debugFrameSubject.value;
+		this.debugFrameSubject.next(snapshot);
+		previous?.delete();
 	}
 
-	findPolygon(img: any) {
+	ngOnDestroy(): void {
+		const current = this.debugFrameSubject.value;
+		this.debugFrameSubject.next(null);
+		current?.delete();
+		this.debugFrameSubject.complete();
+	}
 
-
-		const edges = new cv.Mat();
-		const contours = new cv.MatVector();
-		const hierarchy = new cv.Mat();
-
-		const debugFrame = img.clone();
-
-		let found = false;
-		let corners: any[] = [];
-
+	// frame is borrowed. The caller owns the returned image.
+	preprocess(frame: any): PreprocessingResult {
+		let resized: any;
+		let gray: any;
+		let blurred: any;
+		let transformed: any;
+		let resizedTransformed: any;
+		let result: any;
 		try {
+			resized = this.resizeImage(frame);
+			gray = new cv.Mat();
+			cv.cvtColor(resized, gray, cv.COLOR_RGBA2GRAY);
+			blurred = new cv.Mat();
+			cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 1.5);
+
+			const polygon = this.findPolygon(blurred);
+			if (polygon.success) {
+				transformed = this.transformTile(gray, polygon.corners);
+				resizedTransformed = this.resizeImage(transformed, 256);
+				result = resizedTransformed.clone();
+			} else {
+				result = gray.clone();
+			}
+			this.publishDebugFrame(result);
+			return { success: true, image: result, corners: [] };
+		} catch (error) {
+			result?.delete();
+			console.error('Preprocessing error:', error);
+			return { success: false, corners: [] };
+		} finally {
+			resizedTransformed?.delete();
+			transformed?.delete();
+			blurred?.delete();
+			gray?.delete();
+			resized?.delete();
+		}
+	}
+
+	findPolygon(img: any): { success: boolean; corners: Point[] } {
+		let edges: any;
+		let contours: any;
+		let hierarchy: any;
+		let debugFrame: any;
+		try {
+			edges = new cv.Mat();
+			contours = new cv.MatVector();
+			hierarchy = new cv.Mat();
+			debugFrame = img.clone();
 			cv.Canny(img, edges, 60, 180);
+			cv.findContours(edges, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
 
-			cv.findContours(
-				edges,
-				contours,
-				hierarchy,
-				cv.RETR_EXTERNAL,
-				cv.CHAIN_APPROX_SIMPLE
-			);
-
-			console.log('Contours:', contours.size());
-
+			const corners: Point[] = [];
 			for (let i = 0; i < contours.size(); i++) {
-
-
-
 				const contour = contours.get(i);
-
-				const area = cv.contourArea(contour);
-
-				//filter out small contours
-				if (area < img.cols * img.rows * 0.02) {
-					continue;
-				}
-
-				const approx = new cv.Mat();
-
+				let approx: any;
+				let detectedPolygon: any;
 				try {
-					const perimeter = cv.arcLength(
-						contour,
-						true
-					);
-
-					cv.approxPolyDP(
-						contour,
-						approx,
-						0.04 * perimeter,
-						true
-					);
-
-					// cv.drawContours(
-					// 	debugFrame,
-					// 	contours,
-					// 	i,
-					// 	new cv.Scalar(255, 0, 0, 255),
-					// 	19
-					// );
-
-					if (
-						approx.rows === 6 &&
-						cv.isContourConvex(approx)
-					) {
-						const detectedPolygon = new cv.MatVector();
+					if (cv.contourArea(contour) < img.cols * img.rows * 0.02) {
+						continue;
+					}
+					approx = new cv.Mat();
+					cv.approxPolyDP(contour, approx, 0.04 * cv.arcLength(contour, true), true);
+					if (approx.rows === 6 && cv.isContourConvex(approx)) {
+						detectedPolygon = new cv.MatVector();
 						detectedPolygon.push_back(approx);
-
-						cv.polylines(
-							debugFrame,
-							detectedPolygon,
-							true,
-							new cv.Scalar(0),
-							3
-						);
-
-						detectedPolygon.delete();
-
+						cv.polylines(debugFrame, detectedPolygon, true, new cv.Scalar(0), 3);
 						for (let j = 0; j < approx.rows; j++) {
 							const point = approx.intPtr(j, 0);
-
-							corners.push(
-								new cv.Point(point[0], point[1])
-							);
+							corners.push({ x: point[0], y: point[1] });
 						}
-
-						found = true;
-						console.log('Hexagon found!');
 						break;
 					}
-
 				} finally {
+					detectedPolygon?.delete();
+					approx?.delete();
 					contour.delete();
-					approx.delete();
 				}
 			}
-
-			this.debugFrameSubject.next(debugFrame);
-
-			return {
-				success: found,
-				image: found ? debugFrame : img,
-				corners
-			};
-
+			this.publishDebugFrame(debugFrame);
+			return { success: corners.length > 0, corners };
 		} catch (error) {
-			debugFrame.delete();
-
 			console.error('Polygon detection error:', error);
-
-			return {
-				success: false,
-				image: img,
-				corners: []
-			};
-
+			return { success: false, corners: [] };
 		} finally {
-			edges.delete();
-			contours.delete();
-			hierarchy.delete();
+			debugFrame?.delete();
+			hierarchy?.delete();
+			contours?.delete();
+			edges?.delete();
 		}
 	}
 
 	transformTile(img: any, corners: Point[]) {
-
-		const width = 400;
-		const height = 346;
-
-		// Normalize detected corner ordering
 		const normalized = this.normalizeCorners(corners);
-
-		// Source corners: top-left, top-right,
-		// bottom-right, bottom-left
-		const srcPoints = cv.matFromArray(
-			4,
-			1,
-			cv.CV_32FC2,
-			[
+		let srcPoints: any;
+		let dstPoints: any;
+		let transform: any;
+		let result: any;
+		try {
+			srcPoints = cv.matFromArray(4, 1, cv.CV_32FC2, [
 				normalized[0].x, normalized[0].y,
 				normalized[1].x, normalized[1].y,
 				normalized[3].x, normalized[3].y,
 				normalized[4].x, normalized[4].y
-			]
-		);
-
-		// Target corners
-		const dstPoints = cv.matFromArray(
-			4,
-			1,
-			cv.CV_32FC2,
-			[
-				100, 8,
-				300, 8,
-				300, 338,
-				100, 338
-			]
-		);
-
-		const transform = cv.getPerspectiveTransform(
-			srcPoints,
-			dstPoints
-		);
-
-		const result = new cv.Mat();
-
-		cv.warpPerspective(
-			img,
-			result,
-			transform,
-			new cv.Size(width, height),
-			cv.INTER_LINEAR,
-			cv.BORDER_CONSTANT,
-			new cv.Scalar(0, 0, 0, 255)
-		);
-
-		srcPoints.delete();
-		dstPoints.delete();
-		transform.delete();
-
-		return result;
+			]);
+			dstPoints = cv.matFromArray(4, 1, cv.CV_32FC2, [100, 8, 300, 8, 300, 338, 100, 338]);
+			transform = cv.getPerspectiveTransform(srcPoints, dstPoints);
+			result = new cv.Mat();
+			cv.warpPerspective(img, result, transform, new cv.Size(400, 346),
+				cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(0, 0, 0, 255));
+			return result;
+		} catch (error) {
+			result?.delete();
+			throw error;
+		} finally {
+			transform?.delete();
+			dstPoints?.delete();
+			srcPoints?.delete();
+		}
 	}
 
-	private resizeImage(
-		img: any, // OpenCV Mat
-		maxDimension: number = 640
-	) {
-
-		const scale = Math.min(
-			1,
-			maxDimension / Math.max(img.cols, img.rows)
-		);
-
+	private resizeImage(img: any, maxDimension: number = 640) {
+		const scale = Math.min(1, maxDimension / Math.max(img.cols, img.rows));
 		const resized = new cv.Mat();
-
-		cv.resize(
-			img,
-			resized,
-			new cv.Size(
-				Math.round(img.cols * scale),
-				Math.round(img.rows * scale)
-			),
-			0,
-			0,
-			cv.INTER_AREA
-		);
-
-		return resized;
+		try {
+			cv.resize(img, resized, new cv.Size(
+				Math.round(img.cols * scale), Math.round(img.rows * scale)
+			), 0, 0, cv.INTER_AREA);
+			return resized;
+		} catch (error) {
+			resized.delete();
+			throw error;
+		}
 	}
 
 	private normalizeCorners(points: Point[]): Point[] {
