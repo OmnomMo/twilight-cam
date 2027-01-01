@@ -27,9 +27,10 @@ export class PreprocessingService {
 
 		let img = frame; //cv.Mat
 
-		const resized = this.resizeImage(img);
+		const resized = this.resizeImage(img, 920);
 
 		const gray = new cv.Mat();
+		let result;
 
 		cv.cvtColor(
 			resized,
@@ -37,18 +38,18 @@ export class PreprocessingService {
 			cv.COLOR_RGBA2GRAY
 		);
 
-		resized.delete();
 
+		const blurred = new cv.Mat();
 
 		// const detectedCorners = new cv.MatVector();
 		try {
 
-			const blurred = new cv.Mat();
+			const kernelSize = new cv.Size(5, 5);
 
 			cv.GaussianBlur(
 				gray,
 				blurred,
-				new cv.Size(9, 9),
+				kernelSize,
 				1.5
 			);
 
@@ -56,29 +57,35 @@ export class PreprocessingService {
 
 			if (polygonResult.success) {
 				const transformed = this.transformTile(
-					blurred,
+					gray,
 					polygonResult.corners
 				);
-
-				this.debugFrameSubject.next(transformed);
+				result = transformed.clone();
+				this.debugFrameSubject.next(result);
+				transformed.delete();
+			} else {
+				result = gray.clone();
+				this.debugFrameSubject.next(result);
 			}
 
-
-			blurred.delete();
 		} catch (error) {
 			console.error('Error during polygon detection:', error);
 			return {
 				success: false,
-				image: gray,
+				image: result,
 				corners: []
 			};
+		} finally {
+			blurred.delete();
+			gray.delete();
+			resized.delete();
 		}
 
 
 		return {
 			success: true,
-			image: gray,
-			corners: []//detectedCorners
+			image: result,
+			corners: [],
 		};
 	}
 
